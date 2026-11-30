@@ -5,7 +5,7 @@
 const KEY = 'island-fb';
 
 export function createFeedback(stats, info) {
-  const box = document.getElementById('fb'); if (!box) return { update() {}, hurry() {}, get open() { return false; } };
+  const box = null; /* 한국어판: 응답을 받을 서버가 없어 설문 창을 끔 */ if (!box) return { update() {}, hurry() {}, get open() { return false; } };
   const chips = [...box.querySelectorAll('.chip')], text = document.getElementById('fb-text'), sendBtn = document.getElementById('fb-send'), skipBtn = document.getElementById('fb-skip'), head = document.getElementById('fb-h');
   const FORCE = /[?&]fb/.test(location.search);
   let st = 0; try { st = parseInt(localStorage.getItem(KEY), 10) || 0; } catch (e) { /* нет памяти */ } // 0 не спрашивали, 1 отложил один раз, 9 больше не спрашивать

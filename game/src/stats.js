@@ -105,7 +105,7 @@ export function createStats() {
   // веб: начинаем слать чуть погодя, когда игра уже грузится (первые события лягут в одну пачку)
   if (WEB_OK) setTimeout(() => { if (!avail && !tg) { web = true; avail = true; flush(); } }, 1500);
   try { startWatch(api); } catch (e) { /* без событий партии игра идёт как шла */ }
-  try { createBugReport(api, VERSION); } catch (e) { /* без кнопки тоже играть можно */ }
+  try { /* 한국어판: 서버가 없어 버그 리포트 버튼을 만들지 않음 */ } catch (e) { /* без кнопки тоже играть можно */ }
   try { createPrivacy(api); } catch (e) { /* без строки на заставке игра идёт */ }
   return api;
 }

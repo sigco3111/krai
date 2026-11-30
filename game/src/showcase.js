@@ -35,7 +35,7 @@ if (SHOWCASE) {
   // плашка и стиль: плашка "쇼케이스" вверху слева, "Начать заново" не показываем
   const css = document.createElement('style');
   css.textContent = '#btn-again{display:none!important}.showcase-tag{position:fixed;left:10px;top:62px;z-index:60;padding:3px 9px;border-radius:9px;' +
-    'background:rgba(23,17,13,.72);color:#f3e2c4;font:600 12px/1.4 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none}';
+    'background:rgba(23,17,13,.72);color:#f3e2c4;font:600 12px/1.4 var(--font);letter-spacing:.04em;pointer-events:none}';
   document.head.appendChild(css);
   const addTag = () => { if (document.querySelector('.showcase-tag')) return; const t = document.createElement('div'); t.className = 'showcase-tag'; t.textContent = '쇼케이스'; document.body.appendChild(t); };
   if (document.body) addTag(); else window.addEventListener('DOMContentLoaded', addTag);
