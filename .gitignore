@@ -1,0 +1,11 @@
+node_modules/
+.vercel
+.DS_Store
+.env*
+# сырые модели и исходники ассетов: раздавать нельзя (TurboSquid, Mixamo)
+assets/
+mixamo/
+ref/
+# снимки проверок
+shots/
+*.log

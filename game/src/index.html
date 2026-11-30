@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Krai</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* одна тема: панель из тёмного стекла поверх живой сцены, один тёплый акцент от костра */
+  color-scheme: dark;
+  --ink: #f3ead9;
+  --ink-soft: #c9bba3;
+  --panel: rgba(28, 20, 14, 0.72);
+  --line: rgba(243, 234, 217, 0.18);
+  --accent: #f2b33d;
+  --accent-ink: #2a1c0c;
+  --bg: #17110d;
+  --font: "Golos Text", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+/* отступы от выреза экрана и от шапки Telegram */
+:root { --st: max(16px, env(safe-area-inset-top)); --sb: max(16px, env(safe-area-inset-bottom)); --sl: max(16px, env(safe-area-inset-left)); --sr: max(16px, env(safe-area-inset-right)); }
+body.tg { --st: calc(max(12px, var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)); --sb: max(14px, var(--tg-safe-area-inset-bottom, 0px)); }
+html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#scene:active { cursor: grabbing; }
+/* заставка: тёмная ночь у костра, название и полоса прогресса цвета огня. Видна сразу, ещё до того, как запустится код игры */
+#loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: radial-gradient(ellipse 60% 48% at 50% 58%, #3a2614 0%, #20160e 55%, var(--bg) 100%); color: var(--ink); transition: opacity .6s ease; }
+#loading[hidden] { display: none; }
+.ready #loading { opacity: 0; pointer-events: none; }
+.load-box { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(400px, calc(100% - 48px)); text-align: center; }
+.load-box h1 { margin: 0; font-size: clamp(26px, 6vw, 36px); font-weight: 700; letter-spacing: .01em; line-height: 1.1; text-wrap: balance; }
+/* огонёк над названием: тот же шар веры, что в счётчике, только крупнее и дышит */
+.load-box .load-orb { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #f2b33d 60%, #b9791a); box-shadow: 0 0 22px rgba(242, 179, 61, 0.75); animation: orb 2.4s ease-in-out infinite; }
+@keyframes orb { 50% { transform: scale(1.12); box-shadow: 0 0 34px rgba(242, 179, 61, 0.95); } }
+.load-track { width: 100%; height: 6px; border-radius: 3px; background: rgba(243, 234, 217, 0.14); overflow: hidden; }
+.load-track span { display: block; height: 100%; width: 4%; border-radius: 3px; background: var(--accent); box-shadow: 0 0 10px rgba(242, 179, 61, 0.6); }
+.load-note { margin: 0; min-height: 1.4em; font-size: 13px; color: var(--ink-soft); }
+.load-play { margin-top: 4px; padding: 14px 40px; min-height: 48px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; box-shadow: 0 0 24px rgba(242, 179, 61, 0.35); }
+.load-play:hover { background: #f6c25e; }
+.load-play[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .load-box .load-orb { animation: none; } #loading { transition: none; } }
+/* П6 (тест руками 5): на заставке вместо полосы и огонька - полуциферблат над названием; по нему за загрузку проходят сутки */
+#loading .load-orb, #loading .load-track { display: none; }   /* 27.11: полосы и шарика нет с первого кадра - сразу циферблат */
+#loading.has-dial .ld-static { display: none; }
+.load-box .dial.load-dial { position: relative; top: auto; left: auto; transform: none; z-index: auto; margin-bottom: 2px; }
+.load-box .dial.load-dial svg { width: 176px; height: 93px; }
+@media (max-width: 560px) { .load-box .dial.load-dial { left: auto; transform: none; } .load-box .dial.load-dial svg { width: 150px; height: 80px; } }
+.hud { position: fixed; z-index: 2; transition: opacity .25s ease; }
+.hud[hidden] { display: none !important; }
+.ui-hidden .hud { opacity: 0; pointer-events: none; }
+.title { top: var(--st); left: var(--sl); max-width: min(340px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(10px); }
+.title h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .01em; text-wrap: balance; }
+.title p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-soft); }
+/* .bar - бывшая нижняя панель: теперь в ней одна кнопка меню, левый нижний угол (на телефоне джойстик встаёт над ней,
+   mobile-input.js считает место по .hud.bar). Все настройки - в боковом меню #krai-menu (menu.js) */
+.bar { left: var(--sl); top: var(--st); display: flex; }   /* 26.11 18:34 Лёша: кнопка меню в левом верхнем углу */
+.group { display: flex; gap: 2px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(10px); }
+button { font: 500 13.5px/1 var(--font); color: var(--ink); background: transparent; border: 0; border-radius: 8px; padding: 10px 13px; cursor: pointer; white-space: nowrap; }
+button:hover { background: rgba(243, 234, 217, 0.1); }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+kbd { font: 500 10.5px/1 var(--font); opacity: .6; margin-left: 6px; }
+.hint { top: 16px; right: 16px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 500; padding: 8px 12px; border-radius: 999px; }
+.hint.done { display: none; }
+.again { color: var(--accent); }
+.again[hidden] { display: none; }
+.hint { right: var(--sr); top: calc(var(--st) + 46px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); backdrop-filter: blur(10px); transition: background .3s ease, color .3s ease; }
+.hint.go { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.hint.nudge { animation: nudge .4s ease; }
+@keyframes nudge { 30% { transform: translateX(-6px); } 60% { transform: translateX(5px); } }
+/* полуциферблат дня и ночи (поправка 3.6): вверху по центру, на узком экране - слева, чтобы не лезть на счёт веры */
+.dial { top: var(--st); left: 50%; transform: translateX(-50%); pointer-events: none; line-height: 0; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+@media (max-width: 560px) { .dial { left: calc(var(--sl) + 54px); transform: none; } .dial svg { width: 104px; height: 55px; } }
+.faith { top: var(--st); right: var(--sr); display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px 7px 10px; backdrop-filter: blur(10px); font-size: 13.5px; font-weight: 500; }
+.faith i { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #f2b33d 60%, #b9791a); box-shadow: 0 0 10px rgba(242, 179, 61, 0.7); }
+.faith .track { width: 74px; height: 5px; border-radius: 3px; background: rgba(243, 234, 217, 0.16); overflow: hidden; }
+.faith .track span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s linear; }
+@media (prefers-reduced-motion: reduce) { .hint.nudge { animation: none; } }
+.perf { left: var(--sl); right: var(--sr); bottom: calc(var(--sb) + 64px); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 11.5px; line-height: 1.45; font-variant-numeric: tabular-nums; color: var(--ink); white-space: pre-wrap; z-index: 6; cursor: pointer; }
+.path { top: calc(var(--st) + 46px); right: var(--sr); background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-size: 12.5px; font-weight: 500; padding: 8px 12px; border-radius: 999px; backdrop-filter: blur(10px); }
+/* вопрос вождя: три пути. Выбор один, поэтому сначала отмечаешь, потом подтверждаешь */
+.cult { left: 50%; bottom: calc(var(--sb) + 60px); transform: translate(-50%, 16px); width: min(880px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; backdrop-filter: blur(12px); opacity: 0; transition: opacity .35s ease, transform .35s ease; }
+.cult.open { opacity: 1; transform: translate(-50%, 0); }
+.cult h2 { margin: 0; font-size: 16px; font-weight: 700; text-wrap: balance; }
+.cult .sub { margin: 3px 0 12px; font-size: 12.5px; color: var(--ink-soft); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.card { display: block; text-align: left; white-space: normal; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(243, 234, 217, 0.04); line-height: 1.35; }
+.card:hover { background: rgba(243, 234, 217, 0.1); }
+.card[aria-pressed="true"] { background: rgba(243, 234, 217, 0.12); color: var(--ink); border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.card .mark { display: block; width: 26px; height: 4px; border-radius: 2px; background: var(--c); margin-bottom: 9px; }
+.card b { display: block; font-size: 14.5px; font-weight: 700; }
+.card .place { display: block; font-size: 11.5px; color: var(--c); margin: 1px 0 7px; letter-spacing: .03em; text-transform: uppercase; }
+.card .vow { display: block; font-size: 12.5px; font-weight: 400; }
+.card .fate { display: block; font-size: 12px; font-weight: 400; color: var(--ink-soft); margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--line); }
+.cult .go { display: block; width: 100%; margin-top: 10px; padding: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.cult .go:disabled { background: rgba(243, 234, 217, 0.08); color: var(--ink-soft); cursor: default; }
+.say { left: 50%; bottom: calc(var(--sb) + 60px); transform: translate(-50%, 10px); max-width: min(520px, calc(100% - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(10px); opacity: 0; transition: opacity .35s ease, transform .35s ease; font-size: 13.5px; line-height: 1.4; z-index: 3; }
+.say.open { opacity: 1; transform: translate(-50%, 0); }
+.say b { display: block; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+@media (max-width: 640px) { .cult { bottom: 70px; padding: 10px; max-height: 62vh; overflow: auto; } .cards { grid-template-columns: 1fr; gap: 6px; } .card { padding: 9px 10px; } .card .fate { margin-top: 5px; padding-top: 5px; } }
+/* вопрос игроку в финале: чего не хватает. Окно то же, что у выбора пути, внутри - отметки и поле для слов */
+.fb { z-index: 5; width: min(560px, calc(100% - 32px)); }
+.fb .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb .chip { padding: 9px 13px; border: 1px solid var(--line); border-radius: 999px; background: rgba(243, 234, 217, 0.04); font-size: 13px; min-height: 40px; }
+.fb .chip[aria-pressed="true"] { background: rgba(243, 234, 217, 0.14); color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fb textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.35; resize: none; }
+.fb textarea::placeholder { color: var(--ink-soft); }
+.fb .row { display: flex; gap: 8px; margin-top: 10px; }
+.fb .row button { flex: 1; padding: 12px; margin-top: 0; min-height: 44px; }
+.fb .skip { border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink-soft); }
+.fb.thanks .chips, .fb.thanks textarea, .fb.thanks .row, .fb.thanks .sub { display: none; }
+@media (max-width: 640px) { .fb { max-height: 80vh; } .fb h2 { font-size: 15px; } .fb .sub { margin-bottom: 9px; } .fb .chips { gap: 6px; } .fb .chip { padding: 8px 11px; font-size: 12.5px; min-height: 36px; } .fb textarea { margin-top: 8px; } }
+/* ползунок силы размытия: всплывает над кнопкой */
+.blur-box { left: 50%; bottom: calc(var(--sb) + 60px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; backdrop-filter: blur(10px); font-size: 13px; z-index: 4; }
+.blur-box input { width: min(240px, 52vw); accent-color: var(--accent); height: 28px; }
+.blur-box output { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+@media (max-width: 640px) {
+  .title { padding: 7px 11px; max-width: 46vw; } .title h1 { font-size: 12.5px; } .title p { display: none; }
+  .faith { padding: 6px 12px 6px 8px; font-size: 13px; gap: 8px; } .faith .track { width: 52px; }
+  .hint, .path { left: 50%; right: auto; top: auto; bottom: calc(var(--sb) + 62px); transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center; white-space: normal; font-size: 12px; }
+  .hint.nudge { animation: none; }
+  .wide { display: none; }
+}
+@media (max-width: 560px) { kbd { display: none; } }
+/* тач-экран (mobile-input.js ставит html.touch): клавиши не показываем, кнопки под палец, страница не листается и не
+   приближается, долгое нажатие без меню. --mi-top - высота над джойстиком в покое (считает mobile-input.js) */
+.touch, .touch body { touch-action: none; -webkit-touch-callout: none; }
+.touch kbd { display: none; }
+.touch button { touch-action: manipulation; min-height: 44px; }
+.touch .cult, .touch .fb textarea { touch-action: pan-y; }
+.touch .eco-toast { max-width: calc(100% - 32px); white-space: normal; text-align: center; border-radius: 14px; }
+@media (orientation: portrait) {
+  /* портрет: внизу панель кнопок и джойстик над ней - подсказка уходит наверх под счёт веры, тост и реплики - над джойстиком */
+  .touch .hint, .touch .path { left: 50%; right: auto; top: calc(var(--st) + 66px); bottom: auto; transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center; white-space: normal; font-size: 12px; }
+  .touch .path { top: calc(var(--st) + 110px); }
+  .touch .eco-toast, .touch .say, .touch .blur-box { bottom: var(--mi-top, 180px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ландшафт телефона: низкий экран - кнопка меню справа внизу (слева джойстик), подсказка справа сверху уже */
+  .touch .bar { left: var(--sl); right: auto; top: var(--st); bottom: auto; }   /* 18:34: и в ландшафте - левый верх */
+  .touch .hint, .touch .path { max-width: calc(50% - 90px); white-space: normal; text-align: right; }   /* не до полуциферблата */
+  .touch .eco-toast, .touch .say { bottom: calc(var(--sb) + 66px); left: calc(50% + 50px); max-width: calc(100% - 300px); }   /* ландшафт: джойстик слева внизу (19:01) - тост правее */
+  .touch .cult { bottom: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .hud { transition: none; } }
+/* ---- меню настроек (menu.js, задача 26.11 14:27): кнопка-шестерёнка в углу, по ней слева выезжает панель ---- */
+.menu-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(10px); color: var(--ink); }
+.menu-btn:hover { background: rgba(60, 44, 30, 0.85); }
+.menu-btn svg { width: 22px; height: 22px; display: block; }
+.touch .menu-btn { width: 44px; height: 44px; }
+#krai-menu { position: fixed; inset: 0; z-index: 30; visibility: hidden; pointer-events: none; transition: visibility 0s linear .26s; }
+#krai-menu.open { visibility: visible; pointer-events: auto; transition: none; }
+#krai-menu .km-back { position: absolute; inset: 0; background: rgba(12, 9, 6, 0.38); opacity: 0; transition: opacity .26s ease; }
+#krai-menu.open .km-back { opacity: 1; }
+#krai-menu .km-panel { position: absolute; top: 0; bottom: 0; left: 0; width: min(330px, calc(100% - 48px)); display: flex; flex-direction: column; background: rgba(28, 20, 14, 0.94);
+  border-right: 1px solid var(--line); box-shadow: 8px 0 32px rgba(0, 0, 0, 0.4); backdrop-filter: blur(12px); transform: translateX(-104%); transition: transform .26s ease; outline: none;
+  padding: var(--st) 0 var(--sb) var(--sl); }
+#krai-menu.open .km-panel { transform: none; }
+#krai-menu.km-sc .km-panel { padding-top: var(--st); }   /* 18:34: плашка "쇼케이스" теперь под кнопкой меню, при открытом меню прячется */
+body:has(#krai-menu.open) .showcase-tag { display: none; }   /* ?showcase: плашка "쇼케이스" (z 60) в левом верхнем углу */
+#krai-menu .km-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 10px 4px; }
+#krai-menu h2 { margin: 0; font-size: 17px; font-weight: 700; }
+#krai-menu .km-x { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--line); }
+#krai-menu .km-x svg { width: 18px; height: 18px; display: block; }
+#krai-menu .km-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 8px 4px; touch-action: pan-y; }
+#krai-menu h3 { margin: 14px 0 6px; font-size: 11.5px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+#krai-menu .km-body > h3:first-child { margin-top: 2px; }
+/* строка настройки: подпись слева, клавиша и переключатель справа (переключатель рисует aria-pressed) */
+#krai-menu .km-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 10px 12px; margin: 0 0 6px; border-radius: 10px; border: 1px solid var(--line);
+  background: rgba(243, 234, 217, 0.04); color: var(--ink); font-size: 14px; text-align: left; white-space: normal; line-height: 1.2; }
+#krai-menu .km-row:hover { background: rgba(243, 234, 217, 0.1); }
+#krai-menu .km-row[hidden] { display: none; }
+#krai-menu .km-row .km-l { flex: 1; }
+#krai-menu .km-row kbd { margin: 0; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; opacity: .75; }
+#krai-menu .km-row[aria-pressed]::after { content: ""; flex: none; width: 34px; height: 20px; border-radius: 10px; background: rgba(243, 234, 217, 0.18);
+  box-shadow: inset 0 0 0 1px var(--line); background-image: radial-gradient(circle 7px at 10px 50%, #f3ead9 96%, transparent 100%); transition: background-color .2s ease, background-position .2s ease; }
+#krai-menu .km-row[aria-pressed="true"] { background: rgba(243, 234, 217, 0.04); color: var(--ink); }
+#krai-menu .km-row[aria-pressed="true"]:hover { background: rgba(243, 234, 217, 0.1); }
+#krai-menu .km-row[aria-pressed="true"]::after { background-color: var(--accent); background-image: radial-gradient(circle 7px at 24px 50%, #2a1c0c 96%, transparent 100%); }
+#krai-menu .km-pair { display: flex; gap: 6px; }
+#krai-menu .km-pair .km-row:first-child { flex: 1; }
+#krai-menu .km-pair .km-more { flex: none; width: auto; justify-content: center; color: var(--ink-soft); }
+#krai-menu .km-again { justify-content: center; color: var(--accent); border-color: rgba(242, 179, 61, 0.45); }
+#krai-menu .km-again:disabled { opacity: .5; cursor: default; }
+/* ползунок силы размытия - внутри меню всегда виден, под кнопкой "Размытие" */
+#krai-menu #blur-box, #krai-menu #blur-box[hidden] { display: flex !important; position: static; transform: none; z-index: auto; margin: -2px 0 8px; padding: 6px 12px; gap: 10px;
+  background: none; border: 0; backdrop-filter: none; font-size: 12.5px; color: var(--ink-soft); }
+#krai-menu #blur-box input { flex: 1; width: auto; min-width: 0; }
+#krai-menu .km-help { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); }
+#krai-menu .km-help b { color: var(--ink); font-weight: 500; }
+#krai-menu .km-help.t, .touch #krai-menu .km-help.k { display: none; }
+.touch #krai-menu .km-help.t { display: block; }
+.touch #krai-menu .km-panel { width: min(340px, calc(100% - 40px)); }
+.touch #krai-menu .km-row { min-height: 50px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { #krai-menu, #krai-menu .km-back, #krai-menu .km-panel { transition: none; } }
+</style>
+</head>
+<body>
+<div id="loading" role="dialog" aria-labelledby="load-h">
+  <div class="load-box">
+    <div class="load-orb" aria-hidden="true"></div>
+    <!-- заставка с первого кадра: статичный полуциферблат (снимок createDial при 0), main.js заменяет его живым (27.11 Лёша: один экран загрузки) -->
+    <div class="hud dial load-dial ld-static" id="ld-static" aria-hidden="true"><svg viewBox="0 0 132 70" width="132" height="70" aria-hidden="true">
+  <defs>
+    <linearGradient id="ls-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b4528"></stop><stop offset="1" stop-color="#3d2716"></stop></linearGradient>
+    <linearGradient id="ls-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0c879"></stop><stop offset=".45" stop-color="#b9823a"></stop><stop offset="1" stop-color="#6e4a1e"></stop></linearGradient>
+    <radialGradient id="ls-sun"><stop offset="0" stop-color="#fff6cf"></stop><stop offset=".6" stop-color="#f6c24a"></stop><stop offset="1" stop-color="#c47a1c"></stop></radialGradient>
+    <radialGradient id="ls-moon"><stop offset="0" stop-color="#f4f1e4"></stop><stop offset="1" stop-color="#b8bcc8"></stop></radialGradient>
+  </defs>
+  <path d="M4 64A62 62 0 0 1 128 64Z" fill="url(#ls-wood)" stroke="url(#ls-bronze)" stroke-width="3.2" stroke-linejoin="round"></path>
+  <path d="M11 58Q66 51 121 58M26 34Q66 28 106 34" fill="none" stroke="#2b1b0f" stroke-opacity=".35" stroke-width="1"></path>
+  <path d="M19 64A47 47 0 0 1 74.16 17.71" fill="none" stroke="#e9c97a" stroke-width="13"></path>
+  <path d="M74.16 17.71A47 47 0 0 1 84.62 20.84" fill="none" stroke="#d46a2e" stroke-width="13"></path>
+  <path d="M84.62 20.84A47 47 0 0 1 113 64" fill="none" stroke="#25304f" stroke-width="13"></path>
+  <path d="M25.5 64A40.5 40.5 0 0 1 106.5 64" fill="none" stroke="#2b1b0f" stroke-opacity=".55" stroke-width="1.2"></path>
+  <path d="M12.5 64A53.5 53.5 0 0 1 119.5 64" fill="none" stroke="#2b1b0f" stroke-opacity=".55" stroke-width="1.2"></path>
+  <path d="M72.69 26.08L75.64 9.34" stroke="url(#ls-bronze)" stroke-width="3" stroke-linecap="round"></path>
+  <g class="dl-hand" transform="rotate(0 66 64)">
+    <path d="M66 64L26 64" stroke="url(#ls-bronze)" stroke-width="2.6" stroke-linecap="round"></path>
+    <g class="dl-sun"><g stroke="#f6c24a" stroke-width="1.6" stroke-linecap="round"><path d="M25.50 64.00L28.00 64.00"></path><path d="M23.01 70.01L24.78 71.78"></path><path d="M17.00 72.50L17.00 75.00"></path><path d="M10.99 70.01L9.22 71.78"></path><path d="M8.50 64.00L6.00 64.00"></path><path d="M10.99 57.99L9.22 56.22"></path><path d="M17.00 55.50L17.00 53.00"></path><path d="M23.01 57.99L24.78 56.22"></path></g><circle cx="17" cy="64" r="6.5" fill="url(#ls-sun)" stroke="#8a5a1c" stroke-width=".8"></circle></g>
+    <g class="dl-moon" style="display:none"><circle cx="17" cy="64" r="6.5" fill="url(#ls-moon)" stroke="#6f7486" stroke-width=".8"></circle><circle cx="20" cy="62" r="5.4" fill="#25304f"></circle></g>
+  </g>
+  <circle cx="66" cy="64" r="5" fill="url(#ls-bronze)" stroke="#4a3014" stroke-width="1"></circle>
+</svg></div>
+    <h1 id="load-h">Krai</h1>
+    <div class="load-track" id="load-track" role="progressbar" aria-label="로딩 중" aria-valuemin="0" aria-valuemax="100" aria-valuenow="4"><span id="load-bar"></span></div>
+    <p class="load-note" id="load-note" aria-live="polite">바다에서 섬을 끌어올리는 중</p>
+    <button type="button" id="btn-play" class="load-play" hidden>플레이</button>
+  </div>
+</div>
+<canvas id="scene" aria-label="Krai: 바다 한가운데 마을이 있는 3D 섬"></canvas>
+
+<div class="hud faith" title="믿음 점수: 새 땅을 일으키는 데 씁니다"><i></i><span>믿음: <b id="faith-n">0</b></span><div class="track"><span id="faith-bar"></span></div></div>
+<div class="hud hint" id="hint">부족이 토템 앞에서 기도합니다. 곧 믿음 점수가 생깁니다</div>
+<div class="hud path" id="path" hidden></div>
+<div class="hud perf" id="perf" hidden></div>
+<div class="hud say" id="say" hidden role="status"><b>족장</b><span id="say-text"></span></div>
+<section class="hud cult" id="cult" hidden aria-labelledby="cult-h">
+  <h2 id="cult-h">족장이 묻습니다: 부족은 누구를 섬길까요?</h2>
+  <p class="sub">선택은 한 번뿐이고 영원합니다. 섬의 모습이 여기에 달려 있습니다.</p>
+  <div class="cards">
+    <button type="button" class="card" data-path="steam" aria-pressed="false" style="--c:#e8a04a"><span class="mark"></span><b>증기의 길</b><span class="place">샘</span><span class="vow">땅의 열을 길들이기. 가마솥, 구리, 기계장치.</span><span class="fate">돌은 관측소가 됩니다. 나무는 베어지고 그 자리에서 숯을 굽습니다. 매머드는 갑옷을 입습니다.</span></button>
+    <button type="button" class="card" data-path="spirit" aria-pressed="false" style="--c:#f08fd6"><span class="mark"></span><b>영혼의 길</b><span class="place">나무</span><span class="vow">숲에 귀 기울이기. 불빛, 마법, 말하는 짐승.</span><span class="fate">샘은 성스러운 못이 됩니다. 돌 고리에서는 음악이 흐르는 장이 섭니다. 매머드는 신성한 수호자가 됩니다.</span></button>
+    <button type="button" class="card" data-path="stone" aria-pressed="false" style="--c:#8fd6e8"><span class="mark"></span><b>조상의 길</b><span class="place">돌</span><span class="vow">기억하고 오래 가도록 짓기. 기념비, 깃발, 단결.</span><span class="fate">나무는 베어지고 영혼은 쫓겨나 그 자리에 족장의 집이 섭니다. 샘은 공동 목욕탕이 됩니다. 매머드는 길들여 안장을 얹습니다.</span></button>
+  </div>
+  <button type="button" class="go" id="cult-go" disabled>길을 고르세요</button>
+</section>
+
+
+<section class="hud cult fb" id="fb" hidden aria-labelledby="fb-h">
+  <h2 id="fb-h">부족이 묻습니다: 섬에 무엇이 부족한가요?</h2>
+  <p class="sub">여러 개를 고를 수 있습니다.</p>
+  <div class="chips">
+    <button type="button" class="chip" data-k="wait" aria-pressed="false">믿음을 오래 기다려야 해요</button>
+    <button type="button" class="chip" data-k="control" aria-pressed="false">주민 조종</button>
+    <button type="button" class="chip" data-k="powers" aria-pressed="false">신의 힘이 더 필요해요</button>
+    <button type="button" class="chip" data-k="content" aria-pressed="false">땅이 더 필요해요</button>
+    <button type="button" class="chip" data-k="endgame" aria-pressed="false">길을 고른 뒤의 목표</button>
+    <button type="button" class="chip" data-k="unclear" aria-pressed="false">뭘 해야 할지 모르겠어요</button>
+    <button type="button" class="chip" data-k="social" aria-pressed="false">친구와 함께 하기</button>
+    <button type="button" class="chip" data-k="tech" aria-pressed="false">버벅거려요</button>
+    <button type="button" class="chip" data-k="fine" aria-pressed="false">다 마음에 들어요</button>
+  </div>
+  <textarea id="fb-text" rows="2" maxlength="300" placeholder="추가했으면 하는 것은? (선택)" aria-label="추가했으면 하는 것"></textarea>
+  <div class="row"><button type="button" class="skip" id="fb-skip">나중에</button><button type="button" class="go" id="fb-send" disabled>보내기</button></div>
+</section>
+
+<!-- бывшая нижняя панель: одна кнопка меню. Кнопки настроек с прежними id живут в боковом меню (menu.js) -->
+<div class="hud bar">
+  <button type="button" id="btn-menu" class="menu-btn" aria-label="메뉴와 설정" title="메뉴와 설정" aria-expanded="false" aria-controls="krai-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke-width="3" stroke-dasharray="3.2 3.24"/><circle cx="12" cy="12" r="6" stroke-width="2.2"/><circle cx="12" cy="12" r="2.3" stroke-width="2"/></svg></button>
+</div>
+<div id="krai-menu" role="dialog" aria-modal="true" aria-labelledby="km-h">
+  <div class="km-back"></div>
+  <div class="km-panel" tabindex="-1">
+    <div class="km-head"><h2 id="km-h">설정</h2><button type="button" id="btn-menu-x" class="km-x" aria-label="메뉴 닫기" title="닫기 (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="km-body">
+      <h3>화면과 소리</h3>
+      <button type="button" id="btn-tilt" class="km-row" aria-pressed="true" aria-controls="blur-box"><span class="km-l">흐림 효과</span><kbd>T</kbd></button>
+      <div class="blur-box" id="blur-box"><label for="blur">강도</label><input type="range" id="blur" min="0" max="150" step="5" value="100"><output id="blur-val" for="blur">100%</output></div>
+      <button type="button" id="btn-sound" class="km-row" aria-pressed="true"><span class="km-l">소리</span><kbd>M</kbd></button>
+      <button type="button" id="btn-evening" class="km-row" aria-pressed="false" hidden><span class="km-l">저녁</span><kbd>E</kbd></button><!-- только с ?dev -->
+      <button type="button" id="btn-hide" class="km-row"><span class="km-l">화면 숨기기</span><kbd>H</kbd></button>
+      <h3>통계</h3>
+      <div class="km-pair" id="menu-stats"><button type="button" id="menu-about" class="km-row km-more">자세히</button></div><!-- кнопку "Статистика" ставит сюда privacy.js -->
+      <h3>조작</h3>
+      <p class="km-help k" id="menu-keys"></p>
+      <p class="km-help t" id="menu-touch"></p>
+      <h3>게임</h3>
+      <button type="button" id="btn-again" class="km-row km-again again" title="섬을 지우고 천막부터 다시 시작">처음부터 다시</button>
+    </div>
+  </div>
+</div>
+<script>requestAnimationFrame(function () { setTimeout(function () { var s = document.createElement("script"); s.src = "app.js"; document.body.appendChild(s); }, 40); });</script>
+</body>
+</html>
